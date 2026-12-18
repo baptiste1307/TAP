@@ -1,3 +1,3 @@
 module tap
 
-go 1.18
+go 1.26
