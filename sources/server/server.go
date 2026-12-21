@@ -13,21 +13,7 @@ import (
 type Server struct {
 	mu                 sync.Mutex
 	connectedUsernames []string
-}
-
-func (s *Server) registerUsername(username string) bool {
-	// lock Mutex before checking
-	s.mu.Lock()
-	// always unlock it at end
-	defer s.mu.Unlock()
-
-	// if username already connected
-	if slices.Contains(s.connectedUsernames, username) {
-		return false
-	}
-	// else this username can connect: add it to slice
-	s.connectedUsernames = append(s.connectedUsernames, username)
-	return true
+	world              *World
 }
 
 func (s *Server) unregisterUsername(username string) {
@@ -37,44 +23,6 @@ func (s *Server) unregisterUsername(username string) {
 	s.connectedUsernames = slices.DeleteFunc(s.connectedUsernames, func(u string) bool {
 		return u == username
 	})
-}
-
-func (s *Server) handleCommand(conn net.Conn, state *string, username *string, cmd string, args string) {
-
-	if cmd == "CONNECT" {
-
-		// if no username provided in message
-		if args == "" {
-			fmt.Fprintf(conn, "No username provided\n")
-			return
-		}
-
-		// if player already connected
-		if *state == "AUTHENTICATED" {
-			fmt.Fprintf(conn, "Forbidden command: you are already connected\n")
-			return
-		}
-
-		if !s.registerUsername(args) {
-			fmt.Fprintf(conn, "ERR 201 NAME_IN_USE\n")
-			return
-		}
-
-		*state = "AUTHENTICATED"
-		// update global username in handleConnection routine (will be used for unregisterUsername)
-		*username = args
-		fmt.Fprintf(conn, "OK connected\n")
-		return
-	}
-
-	if cmd == "QUIT" {
-		*state = "TERMINATED"
-		fmt.Fprintf(conn, "OK bye\n")
-		return
-	}
-
-	// Other commands (drop, look...)
-	return
 }
 
 func (s *Server) handleConnection(conn net.Conn) {
@@ -148,14 +96,21 @@ func (s *Server) startServer(addr string) error {
 
 func main() {
 
-	// Create an instance of the 'Server' struct
-	srv := &Server{}
-
-	err := srv.startServer(":8080")
+	world, err := LoadWorld("data/world.yaml")
 
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	// Create an instance of the Server struct
+	srv := &Server{world: world}
+
+	err = srv.startServer(":8080")
+
+	if err != nil {
+		log.Fatal(err)
+	}
+
 }
 
 //nc localhost 8080

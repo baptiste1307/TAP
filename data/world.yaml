@@ -1,0 +1,219 @@
+world:
+  start_room: "loc.square"
+
+  locations:
+    loc.square:
+      name: "Village Square"
+      description: "A bustling cobblestone square at the heart of the village, lit by warm lanterns."
+      safe: true
+      exits:
+        north: "loc.bakery"
+        east: "loc.market"
+        south: "loc.gate"
+        west: "loc.tavern"
+      items:
+        - "item.stone_fountain"
+      spawns:
+        - npc_type: "npc.guard"
+          count: 1
+
+    loc.bakery:
+      name: "Village Bakery"
+      description: "A warm bakery filled with the comforting scent of freshly baked bread."
+      safe: true
+      exits:
+        south: "loc.square"
+        east: "loc.garden"
+      spawns:
+        - npc_type: "npc.baker"
+          count: 1
+
+    loc.garden:
+      name: "Herb Garden"
+      description: "A quiet walled garden overflowing with aromatic herbs and wildflowers."
+      safe: true
+      exits:
+        west: "loc.bakery"
+        south: "loc.market"
+      items:
+        - "item.herbs"
+
+    loc.market:
+      name: "Market Alley"
+      description: "A narrow lane lined with wooden stalls, colorful banners, and crates of spices."
+      safe: true
+      exits:
+        north: "loc.garden"
+        west: "loc.square"
+        south: "loc.well"
+
+    loc.well:
+      name: "Old Stone Well"
+      description: "A mossy stone well beside a quiet courtyard where villagers gather for water."
+      safe: true
+      exits:
+        north: "loc.market"
+        west: "loc.gate"
+
+    loc.gate:
+      name: "South Gate"
+      description: "Heavy oak gates reinforced with iron guard the southern road leading out of the village."
+      safe: true
+      exits:
+        north: "loc.square"
+        east: "loc.well"
+        south: "loc.forest"
+      spawns:
+        - npc_type: "npc.ranger"
+          count: 1
+
+    loc.tavern:
+      name: "The Rusty Lantern Tavern"
+      description: "A cozy tavern echoing with low chatter, clinking mugs, and a crackling hearth."
+      safe: true
+      exits:
+        east: "loc.square"
+        north: "loc.cellar"
+      items:
+        - "item.ale"
+      spawns:
+        - npc_type: "npc.innkeeper"
+          count: 1
+
+    loc.cellar:
+      name: "Tavern Cellar"
+      description: "A cool, dimly lit cellar stacked with oak barrels and dusty shelves."
+      safe: true
+      exits:
+        south: "loc.tavern"
+      items:
+        - "item.rusty_key"
+
+    loc.forest:
+      name: "Whispering Forest"
+      description: "Tall pines block much of the sunlight along a winding dirt trail."
+      safe: false
+      exits:
+        north: "loc.gate"
+        east: "loc.ruins"
+
+    loc.ruins:
+      name: "Ancient Ruins"
+      description: "Crumbling stone pillars surround a sunken altar overgrown with ivy."
+      safe: false
+      exits:
+        west: "loc.forest"
+      items:
+        - "item.goblin_totem"
+      spawns:
+        - npc_type: "npc.goblin"
+          count: 1
+
+  items:
+    item.herbs:
+      name: "Silverleaf Herbs"
+      description: "Fresh aromatic herbs prized by bakers and alchemists."
+      obtainable: true
+
+    item.ale:
+      name: "Frothy Ale"
+      description: "A mug of dark, frothy ale brewed in the tavern."
+      obtainable: true
+
+    item.rusty_key:
+      name: "Rusty Key"
+      description: "An old iron key covered in a thin layer of rust."
+      obtainable: true
+
+    item.goblin_totem:
+      name: "Goblin Totem"
+      description: "A crude wooden totem carved with jagged runes."
+      obtainable: true
+
+    item.stone_fountain:
+      name: "Stone Fountain"
+      description: "A carved stone fountain at the center of the square, far too heavy to carry."
+      obtainable: false
+
+  npcs:
+    npc.guard:
+      name: "Village Guard"
+      role: "dialogue"
+      description: "A stern-looking guard keeping watch over the Village Square."
+      dialogue:
+        - "Stay safe, traveler."
+        - "The forest beyond the South Gate has been dangerous lately."
+      stats:
+        hp: 40
+        attack: 6
+
+    npc.innkeeper:
+      name: "Tavern Innkeeper"
+      role: "dialogue"
+      description: "A cheerful innkeeper polishing mugs behind the wooden counter."
+      dialogue:
+        - "Welcome to The Rusty Lantern!"
+        - "Help yourself to a mug of ale if you need a breather."
+      stats:
+        hp: 25
+        attack: 3
+
+    npc.baker:
+      name: "Village Baker"
+      role: "quest-giver"
+      description: "A flour-dusted baker tending to a roaring brick oven."
+      dialogue:
+        - "The morning loaves won't season themselves!"
+        - "Could you fetch some Silverleaf Herbs from the garden to the east?"
+      quests:
+        - "quest.fresh_herbs"
+      stats:
+        hp: 20
+        attack: 2
+
+    npc.ranger:
+      name: "Forest Ranger"
+      role: "quest-giver"
+      description: "A weathered ranger scanning the tree line near the South Gate."
+      dialogue:
+        - "A goblin has been spotted in the Ancient Ruins east of the forest."
+        - "If you're armed and ready, we could use your help clearing it out."
+      quests:
+        - "quest.goblin_threat"
+      stats:
+        hp: 45
+        attack: 8
+
+    npc.goblin:
+      name: "Cave Goblin"
+      role: "enemy"
+      description: "A snarling goblin clutching a jagged club among the ruins."
+      dialogue:
+        - "Grrr! Leave shinies and go!"
+      stats:
+        hp: 30
+        attack: 7
+
+  quests:
+    quest.fresh_herbs:
+      title: "Fresh Herbs for the Bakery"
+      giver: "npc.baker"
+      type: "fetch"
+      description: "Gather Silverleaf Herbs from the Herb Garden east of the bakery."
+      target_item: "item.herbs"
+      required_count: 1
+      reward:
+        gold: 25
+        xp: 50
+
+    quest.goblin_threat:
+      title: "Clear the Ancient Ruins"
+      giver: "npc.ranger"
+      type: "defeat"
+      description: "Head south through the Whispering Forest and defeat the Cave Goblin in the Ancient Ruins."
+      target_npc: "npc.goblin"
+      required_count: 1
+      reward:
+        gold: 50
+        xp: 100
+
