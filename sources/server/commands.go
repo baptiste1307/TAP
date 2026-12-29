@@ -98,7 +98,6 @@ func (s *Server) handleCommand(client *Client, cmd string, args string) {
 			if scope == "GLOBAL" {
 				for i := 0; i < len(s.clients); i++ {
 					// Print message on all connections, to every connected client
-					// --> only print mess for AUTHENTICATED PLAYERS ??
 					fmt.Fprintf(s.clients[i].conn, "EVT %s CHAT %s %s\n", scope, client.username, message)
 				}
 				return
@@ -115,8 +114,107 @@ func (s *Server) handleCommand(client *Client, cmd string, args string) {
 
 			//gerer aussi le scope GROUP
 			return
-
 		}
+
+		if cmd == "GROUP" {
+			argsSplitted := strings.SplitN(args, " ", 2)
+
+			if len(argsSplitted) == 0 {
+				fmt.Fprintf(client.conn, "ERR : missing action !\n")
+			}
+
+			action := argsSplitted[0]
+			action = strings.ToUpper(action)
+
+			if action == "CREATE" {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+
+				newGroup := Group{
+					id:      s.nextGroupID,
+					leader:  client.username,
+					members: []string{client.username},
+				}
+				s.groups = append(s.groups, &newGroup)
+				client.currGroupID = s.nextGroupID
+				fmt.Fprintf(client.conn, "OK group=%d", newGroup.id)
+				s.nextGroupID++
+				return
+			}
+
+			if action == "INVITE" {
+				// if no username provided after "GROUP INVITE"
+				if len(argsSplitted) == 1 {
+					fmt.Fprintf(client.conn, "ERR : no username provided !\n")
+					return
+				}
+
+				usernameToInvite := argsSplitted[1]
+				// if username empty or is same as group leader username
+				if usernameToInvite == "" || usernameToInvite == client.username {
+					fmt.Fprintf(client.conn, "ERR : provide a valid username !\n")
+					return
+				}
+
+				// iterate on every username of Server
+				for i := 0; i < len(s.clients); i++ {
+					// if username to invite is found
+					if s.clients[i].username == usernameToInvite {
+						// send him a message
+						fmt.Fprintf(s.clients[i].conn, "EVT GROUP INVITE %s", client.username)
+						// Give confirmation to group leader
+						fmt.Fprintf(client.conn, "OK\n")
+						return
+					}
+				}
+				// else if no such username authentified, warns group leader
+				fmt.Fprintf(client.conn, "ERR : username not found among authentified players !\n")
+			}
+
+			if action == "JOIN" {
+				// if no leader name provided after "GROUP JOIN"
+				if len(argsSplitted) == 1 {
+					fmt.Fprintf(client.conn, "ERR : no leader name provided !\n")
+					return
+				}
+
+				leadername := argsSplitted[1]
+				// if empty leader name, or it is invited player name
+				if leadername == "" || leadername == client.username {
+					fmt.Fprintf(client.conn, "ERR : provide a valid leadername !\n")
+					return
+				}
+
+				// iterate on every group of Server
+				for i := 0; i < len(s.groups); i++ {
+					// when group we want to join is found
+					if s.groups[i].leader == leadername {
+						// add invited player name in the group member's list
+						s.groups[i].members = append(s.groups[i].members, client.username)
+						// update invited player's current group id
+						client.currGroupID = s.groups[i].id
+						// show us confirmation message
+						fmt.Fprintf(client.conn, "OK group=%d", s.groups[i].id)
+
+						// iterate on every member of group we just joined
+						for j := 0; j < len(s.groups[i].members[j]); j++ {
+							for k := 0; k < len(s.clients); k++ {
+								// find this player in clients
+								if s.clients[k].username == s.groups[i].members[j] {
+									// send him a message saying a player has joined his group
+									fmt.Fprintf(s.clients[k].conn, "EVT GROUP JOIN %s", client.username)
+								}
+							}
+						}
+					}
+				}
+			}
+
+			// add GROUP LEAVE, EVT GROUP CHAT. And add  ERR 401 NOT_IN_GROUP, ERR 402 ALREADY_IN_GROUP
+
+			return
+		}
+		return
 	}
 
 	fmt.Fprintf(client.conn, "ERR invalid command: client not authenticated\n")

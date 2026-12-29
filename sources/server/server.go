@@ -15,13 +15,22 @@ type Server struct {
 	connectedUsernames []string
 	world              *World
 	clients            []*Client
+	nextGroupID        int
+	groups             []*Group
+}
+
+type Group struct {
+	id      int
+	leader  string
+	members []string
 }
 
 type Client struct {
-	conn     net.Conn
-	state    string
-	username string
-	currRoom string
+	conn        net.Conn
+	state       string
+	username    string
+	currRoom    string
+	currGroupID int
 }
 
 func (s *Server) unregisterUsername(username string) {
@@ -136,7 +145,7 @@ func main() {
 	}
 
 	// Create an instance of the Server struct
-	srv := &Server{world: world}
+	srv := &Server{world: world, nextGroupID: 0}
 
 	err = srv.startServer(":8080")
 
