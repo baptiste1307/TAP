@@ -1,0 +1,1 @@
+- "QUIT" command --> exit input automatically (no manual CTRL + C)

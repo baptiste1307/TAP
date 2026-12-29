@@ -14,6 +14,14 @@ type Server struct {
 	mu                 sync.Mutex
 	connectedUsernames []string
 	world              *World
+	clients            []*Client
+}
+
+type Client struct {
+	conn     net.Conn
+	state    string
+	username string
+	currRoom string
 }
 
 func (s *Server) unregisterUsername(username string) {
@@ -25,16 +33,38 @@ func (s *Server) unregisterUsername(username string) {
 	})
 }
 
+func (s *Server) registerClient(client *Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.clients = append(s.clients, client)
+}
+
+func (s *Server) unregisterClient(client *Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.clients = slices.DeleteFunc(s.clients, func(c *Client) bool {
+		return c == client
+	})
+}
+
 func (s *Server) handleConnection(conn net.Conn) {
-	state := "CONNECTED"
-	username := ""
+	client := Client{
+		conn:     conn,
+		state:    "CONNECTED",
+		username: "",
+		currRoom: "",
+	}
+	s.registerClient(&client)
+
 	fmt.Fprintf(conn, "OK hello proto=1\n")
 
 	defer conn.Close()
 	// if error, or connection lost, or user "QUIT": remove username from connected usernames
 	defer func() {
-		if username != "" {
-			s.unregisterUsername(username)
+		if client.username != "" {
+			s.unregisterUsername(client.username)
 		}
 	}()
 
@@ -55,14 +85,16 @@ func (s *Server) handleConnection(conn net.Conn) {
 			args = message_parts[1]
 		}
 
-		s.handleCommand(conn, &state, &username, cmd, args)
-		if state == "TERMINATED" {
+		s.handleCommand(&client, cmd, args)
+		if client.state == "TERMINATED" {
+			s.unregisterClient(&client)
 			return
 		}
 	}
 
 	// If connection ended (by client (ex: CTRL+C) or by error)
-	state = "TERMINATED"
+	client.state = "TERMINATED"
+	s.unregisterClient(&client)
 
 	if scanner.Err() != nil {
 		//recuperer l'erreur et l'afficher a l'user
@@ -86,6 +118,7 @@ func (s *Server) startServer(addr string) error {
 		if err != nil {
 			continue
 		}
+
 		/* dedicated go routine to handle connection
 		so the server can simultaneously handle multiple
 		clients connections requests
