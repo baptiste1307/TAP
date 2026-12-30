@@ -63,7 +63,7 @@ func (s *Server) handleConnect(client *Client, args string) {
 	// update global username in handleConnection routine (will be used for unregisterUsername)
 	client.username = username
 	fmt.Fprintf(client.conn, "OK connected\n")
-	s.moveTo(s.world.StartRoom, client)
+	s.moveTo(s.world.Locations[s.world.StartRoom], client)
 	return
 }
 
@@ -77,20 +77,10 @@ func (s *Server) handleLook(client *Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	loc, ok := s.world.Locations[client.roomID]
-	if !ok || loc == nil {
+	loc := client.room
+	if loc == nil {
 		fmt.Fprintf(client.conn, "ERR unknown room\n")
 		return
-	}
-
-	players := loc.Players
-	if players == nil {
-		players = []string{}
-	}
-
-	items := loc.Items
-	if items == nil {
-		items = []string{}
 	}
 
 	npcs := []string{}
@@ -103,13 +93,13 @@ func (s *Server) handleLook(client *Client) {
 
 	report := map[string]any{
 		"room": map[string]any{
-			"id":          client.roomID,
+			"id":          loc.ID,
 			"name":        loc.Name,
 			"description": loc.Description,
 			"exits":       loc.Exits,
 		},
-		"players": players,
-		"items":   items,
+		"players": loc.Players,
+		"items":   loc.Items,
 		"npcs":    npcs,
 	}
 
@@ -127,8 +117,8 @@ func (s *Server) handleWho(client *Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	loc, ok := s.world.Locations[client.roomID]
-	if !ok || loc == nil {
+	loc := client.room
+	if loc == nil {
 		fmt.Fprintf(client.conn, "ERR unknown room\n")
 		return
 	}
@@ -172,7 +162,7 @@ func (s *Server) handleChat(client *Client, cmd string, args string) {
 
 	case "CHAT ROOM":
 		for _, c := range s.clients {
-			if c.state == "AUTHENTICATED" && c.roomID == client.roomID {
+			if c.state == "AUTHENTICATED" && c.room == client.room {
 				fmt.Fprintf(c.conn, "EVT ROOM CHAT %s %s\n", client.username, message)
 			}
 		}

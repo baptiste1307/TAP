@@ -19,6 +19,7 @@ type World struct {
 }
 
 type Location struct {
+	ID          string            `yaml:"-"`
 	Name        string            `yaml:"name"`
 	Description string            `yaml:"description"`
 	Safe        bool              `yaml:"safe"`
@@ -71,6 +72,24 @@ func LoadWorld(path string) (*World, error) {
 	err = yaml.Unmarshal(data, &wf)
 	if err != nil {
 		return nil, err
+	}
+
+	// fill each *Location.id with its corresponding parent ID
+	// Ex: world.Locations["loc.square"].id = "loc.square"
+	for id, loc := range wf.World.Locations {
+		if loc == nil {
+			continue
+		}
+
+		loc.ID = id
+
+		// Initialize players and items for each location
+		if loc.Players == nil {
+			loc.Players = []string{}
+		}
+		if loc.Items == nil {
+			loc.Items = []string{}
+		}
 	}
 
 	return &wf.World, nil
