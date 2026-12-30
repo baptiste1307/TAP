@@ -5,6 +5,9 @@ import (
 )
 
 func (s *Server) removeFromRoom(room *Location, username string) {
+	if room == nil {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -22,8 +25,8 @@ func (s *Server) addToRoom(room *Location, username string) {
 
 func (s *Server) moveTo(destination string, client *Client) {
 	if client.currRoom != destination {
-		client.currRoom = destination
 		s.removeFromRoom(s.world.Locations[client.currRoom], client.username)
 		s.addToRoom(s.world.Locations[destination], client.username)
+		client.currRoom = destination
 	}
 }

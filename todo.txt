@@ -1,2 +1,1 @@
 - "QUIT" command --> exit input automatically (no manual CTRL + C)
-- "CHAT GLOBAL" command -> only print mess for AUTHENTICATED PLAYERS ?? (currently printed for every client, even not authenticated)

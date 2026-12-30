@@ -15,38 +15,49 @@ type Server struct {
 	connectedUsernames []string
 	world              *World
 	clients            []*Client
-	nextGroupID        int
+	clientByUsername   map[string]*Client
 	groups             []*Group
+	nextGroupID        int
 }
 
 type Group struct {
 	id      int
 	leader  string
-	members []string
+	members []*Client
 }
 
 type Client struct {
-	conn        net.Conn
-	state       string
-	username    string
-	currRoom    string
-	currGroupID int
+	conn     net.Conn
+	state    string
+	username string
+	currRoom string
+	group    *Group
 }
 
-func (s *Server) unregisterUsername(username string) {
+func (s *Server) unregisterUsername(client *Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.connectedUsernames = slices.DeleteFunc(s.connectedUsernames, func(u string) bool {
-		return u == username
+		return u == client.username
 	})
+	delete(s.clientByUsername, client.username)
 }
 
-func (s *Server) registerClient(client *Client) {
+func (s *Server) registerClient(conn net.Conn) *Client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.clients = append(s.clients, client)
+	client := Client{
+		conn:     conn,
+		state:    "CONNECTED",
+		username: "",
+		currRoom: "",
+	}
+
+	s.clients = append(s.clients, &client)
+
+	return &client
 }
 
 func (s *Server) unregisterClient(client *Client) {
@@ -59,26 +70,23 @@ func (s *Server) unregisterClient(client *Client) {
 }
 
 func (s *Server) handleConnection(conn net.Conn) {
-	client := Client{
-		conn:     conn,
-		state:    "CONNECTED",
-		username: "",
-		currRoom: "",
-	}
-	s.registerClient(&client)
+	client := s.registerClient(conn)
 
-	fmt.Fprintf(conn, "OK hello proto=1\n")
-
-	defer conn.Close()
 	// if error, or connection lost, or user "QUIT": remove username from connected usernames
 	defer func() {
+		s.unregisterClient(client)
 		if client.username != "" {
-			s.unregisterUsername(client.username)
+			s.unregisterUsername(client)
 		}
+		s.removeFromRoom(s.world.Locations[client.currRoom], client.username)
+		if client.group != nil {
+			s.handleGroupLeave(client)
+		}
+		conn.Close()
 	}()
 
-	//Scanner to read client messages
-	scanner := bufio.NewScanner(conn)
+	fmt.Fprintf(conn, "OK hello proto=1\n")
+	scanner := bufio.NewScanner(conn) //Scanner to read client messages
 
 	// While client send lines to read
 	for scanner.Scan() {
@@ -87,23 +95,17 @@ func (s *Server) handleConnection(conn net.Conn) {
 		if line == "" {
 			continue
 		}
-		message_parts := strings.SplitN(line, " ", 2) // split the messages max 2 times
-		cmd := strings.ToUpper(message_parts[0])      // player command should be uppercase
-		args := ""
-		if len(message_parts) > 1 {
-			args = message_parts[1]
-		}
 
-		s.handleCommand(&client, cmd, args)
+		cmd, args := parseCommand(line)
+		s.handleCommand(client, cmd, args)
 		if client.state == "TERMINATED" {
-			s.unregisterClient(&client)
 			return
 		}
 	}
 
 	// If connection ended (by client (ex: CTRL+C) or by error)
 	client.state = "TERMINATED"
-	s.unregisterClient(&client)
+	return
 
 	if scanner.Err() != nil {
 		//recuperer l'erreur et l'afficher a l'user
@@ -145,7 +147,7 @@ func main() {
 	}
 
 	// Create an instance of the Server struct
-	srv := &Server{world: world, nextGroupID: 0}
+	srv := &Server{world: world, nextGroupID: 0, clientByUsername: make(map[string]*Client)}
 
 	err = srv.startServer(":8080")
 
