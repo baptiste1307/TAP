@@ -73,13 +73,69 @@ func (s *Server) handleQuit(client *Client) {
 	return
 }
 
+func (s *Server) handleLook(client *Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	loc, ok := s.world.Locations[client.roomID]
+	if !ok || loc == nil {
+		fmt.Fprintf(client.conn, "ERR unknown room\n")
+		return
+	}
+
+	players := loc.Players
+	if players == nil {
+		players = []string{}
+	}
+
+	items := loc.Items
+	if items == nil {
+		items = []string{}
+	}
+
+	npcs := []string{}
+
+	for _, spawn := range loc.Spawns {
+		for i := 0; i < spawn.Count; i++ {
+			npcs = append(npcs, spawn.NPCType)
+		}
+	}
+
+	report := map[string]any{
+		"room": map[string]any{
+			"id":          client.roomID,
+			"name":        loc.Name,
+			"description": loc.Description,
+			"exits":       loc.Exits,
+		},
+		"players": players,
+		"items":   items,
+		"npcs":    npcs,
+	}
+
+	jsonBytes, err := json.Marshal(report)
+	if err != nil {
+		fmt.Fprintf(client.conn, "ERR unable to get JSON for this command.\n")
+		return
+	}
+
+	fmt.Fprintf(client.conn, "OK %s\n", jsonBytes)
+	return
+}
+
 func (s *Server) handleWho(client *Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	loc, ok := s.world.Locations[client.roomID]
+	if !ok || loc == nil {
+		fmt.Fprintf(client.conn, "ERR unknown room\n")
+		return
+	}
+
 	playersCount := strconv.Itoa(len(s.connectedUsernames))
 	report := map[string]any{
-		"room":   s.world.Locations[client.currRoom].Players,
+		"room":   loc.Players,
 		"server": playersCount,
 	}
 
@@ -116,7 +172,7 @@ func (s *Server) handleChat(client *Client, cmd string, args string) {
 
 	case "CHAT ROOM":
 		for _, c := range s.clients {
-			if c.state == "AUTHENTICATED" && c.currRoom == client.currRoom {
+			if c.state == "AUTHENTICATED" && c.roomID == client.roomID {
 				fmt.Fprintf(c.conn, "EVT ROOM CHAT %s %s\n", client.username, message)
 			}
 		}
@@ -271,6 +327,10 @@ func (s *Server) handleCommand(client *Client, cmd string, args string) {
 
 	// commands only for authentified players
 	switch cmd {
+	case "LOOK":
+		s.handleLook(client)
+		return
+
 	case "WHO":
 		s.handleWho(client)
 		return

@@ -30,7 +30,7 @@ type Client struct {
 	conn     net.Conn
 	state    string
 	username string
-	currRoom string
+	roomID   string
 	group    *Group
 }
 
@@ -52,7 +52,7 @@ func (s *Server) registerClient(conn net.Conn) *Client {
 		conn:     conn,
 		state:    "CONNECTED",
 		username: "",
-		currRoom: "",
+		roomID:   "",
 	}
 
 	s.clients = append(s.clients, &client)
@@ -78,7 +78,7 @@ func (s *Server) handleConnection(conn net.Conn) {
 		if client.username != "" {
 			s.unregisterUsername(client)
 		}
-		s.removeFromRoom(s.world.Locations[client.currRoom], client.username)
+		s.removeFromRoom(s.world.Locations[client.roomID], client.username)
 		if client.group != nil {
 			s.handleGroupLeave(client)
 		}

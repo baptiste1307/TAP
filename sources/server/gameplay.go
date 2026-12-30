@@ -24,9 +24,9 @@ func (s *Server) addToRoom(room *Location, username string) {
 }
 
 func (s *Server) moveTo(destination string, client *Client) {
-	if client.currRoom != destination {
-		s.removeFromRoom(s.world.Locations[client.currRoom], client.username)
+	if client.roomID != destination {
+		s.removeFromRoom(s.world.Locations[client.roomID], client.username)
 		s.addToRoom(s.world.Locations[destination], client.username)
-		client.currRoom = destination
+		client.roomID = destination
 	}
 }
